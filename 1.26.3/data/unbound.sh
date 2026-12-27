@@ -181,9 +181,10 @@ server:
     # Deny queries of type ANY with an empty response.
     deny-any: yes
 
-    # Harden against algorithm downgrade when multiple algorithms are
-    # advertised in the DS record.
-    harden-algo-downgrade: yes
+    # Accept a valid signature from any supported algorithm advertised in the
+    # DS record. This avoids failures with zones that do not sign with every
+    # advertised algorithm.
+    harden-algo-downgrade: no
 
     # Harden against unknown records in the authority section and additional
     # section. If no, such records are copied from the upstream and presented
