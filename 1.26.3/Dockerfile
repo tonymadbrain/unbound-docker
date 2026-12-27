@@ -9,7 +9,7 @@ ENV VERSION_OPENSSL=openssl-3.5.10 \
 WORKDIR /tmp/src
 
 RUN set -e -x && \
-    build_deps="build-essential ca-certificates curl dirmngr gnupg libidn2-0-dev libssl-dev" && \
+    build_deps="build-essential ca-certificates curl dirmngr gnupg" && \
     DEBIAN_FRONTEND=noninteractive apt-get update && apt-get install -y --no-install-recommends \
       $build_deps && \
     curl -L $SOURCE_OPENSSL$VERSION_OPENSSL.tar.gz -o openssl.tar.gz && \
@@ -46,13 +46,14 @@ LABEL maintainer="Anton Riabov"
 ENV NAME=unbound \
     UNBOUND_VERSION=1.26.3 \
     UNBOUND_SHA256=9a5d920d9bfbfda561a9e14fad286f3d76906d037c5a152c75c895539da5df04 \
+    UNBOUND_SIGNING_KEY=231018690C4D903EF419146AA144323DEAACDF45 \
     UNBOUND_DOWNLOAD_URL=https://nlnetlabs.nl/downloads/unbound/unbound-1.26.3.tar.gz
 
 WORKDIR /tmp/src
 
 COPY --from=openssl /opt/openssl /opt/openssl
 
-RUN build_deps="curl gcc libc-dev libevent-dev libexpat1-dev libnghttp2-dev make" && \
+RUN build_deps="curl dirmngr gcc gnupg libc-dev libevent-dev libexpat1-dev libfstrm-dev libnghttp2-dev make pkg-config" && \
     set -x && \
     DEBIAN_FRONTEND=noninteractive apt-get update && apt-get install -y --no-install-recommends \
       $build_deps \
@@ -64,7 +65,12 @@ RUN build_deps="curl gcc libc-dev libevent-dev libexpat1-dev libnghttp2-dev make
       libprotobuf-c-dev \
       protobuf-c-compiler && \
     curl -sSL $UNBOUND_DOWNLOAD_URL -o unbound.tar.gz && \
+    curl -sSL $UNBOUND_DOWNLOAD_URL.asc -o unbound.tar.gz.asc && \
     echo "${UNBOUND_SHA256} *unbound.tar.gz" | sha256sum -c - && \
+    GNUPGHOME="$(mktemp -d)" && \
+    export GNUPGHOME && \
+    gpg --no-tty --keyserver keyserver.ubuntu.com --recv-keys "$UNBOUND_SIGNING_KEY" && \
+    gpg --batch --verify unbound.tar.gz.asc unbound.tar.gz && \
     tar xzf unbound.tar.gz && \
     rm -f unbound.tar.gz && \
     cd unbound-1.26.3 && \
@@ -98,6 +104,7 @@ FROM debian:trixie
 LABEL maintainer="Anton Riabov"
 
 ENV NAME=unbound \
+    UNBOUND_VERSION=1.26.3 \
     SUMMARY="${NAME} is a validating, recursive, and caching DNS resolver." \
     DESCRIPTION="${NAME} is a validating, recursive, and caching DNS resolver."
 
@@ -110,6 +117,7 @@ RUN set -x && \
       bsdmainutils \
       ca-certificates \
       ldnsutils \
+      libfstrm0 \
       libevent-2.1-7t64 \
       libnghttp2-14 \
       libexpat1 \
